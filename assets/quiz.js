@@ -42,6 +42,10 @@
   const STAGES = STAGE ? (window.QUIZ_STAGES || []) : [];
   const SHEET = DRILL || STAGE;   // 10문제를 다 쓰고 [채점하기]로 한 번에 채점
   const PASS = 8;
+  // 단계마다 한 번에 풀 문제 수(n)와 통과 기준(pass)을 정할 수 있음 (없으면 10문제 · 8개). 집중학습은 5문제씩
+  const stageOf = id => STAGES.find(x => x.id === id);
+  const sizeOf = id => (STAGE && !PRACTICE && (stageOf(id) || {}).n) || 10;
+  const passOf = id => (STAGE && !PRACTICE && (stageOf(id) || {}).pass) || PASS;
   // DT 연습(practice.html): 단계별 문제 화면을 빌려 고른 DT 카드의 문제만 풂. 문제가 10개보다 적으면 80% 이상이 통과
   const PRACTICE = STAGE && !!CFG.practice;
   const passN = () => PRACTICE ? Math.max(1, Math.ceil(Math.min(10, pool().length) * 0.8)) : PASS;
@@ -128,12 +132,13 @@
     if (i === 0 || STAGES[i - 1].part !== STAGES[i].part) return true;
     // 학년마다 첫 단계도 바로 열림 (중2 학생이 중1 단계를 다 통과하지 않아도 중2부터 풀 수 있게)
     if (!earned && STAGES[i].grade && STAGES[i - 1].grade !== STAGES[i].grade) return true;
-    return (stageBest()[STAGES[i - 1].id] || 0) >= PASS;
+    return (stageBest()[STAGES[i - 1].id] || 0) >= passOf(STAGES[i - 1].id);
   }
   // 단계 번호: compact(이레 수학)는 과정 안에서 1부터 (중등 1단계), 아니면 전체 순서
   const stageNo = st => CFG.compact ? STAGES.filter(x => x.part === st.part).indexOf(st) + 1 : STAGES.indexOf(st) + 1;
-  const stars = n => n >= 10 ? 3 : n >= 9 ? 2 : n >= PASS ? 1 : 0;
-  const starText = n => '★'.repeat(stars(n)) + '☆'.repeat(3 - stars(n));
+  // 별: 다 맞히면 3개, 하나 틀리면 2개(통과 기준보다 높을 때), 통과하면 1개
+  const stars = (n, id = track) => { const N = sizeOf(id), P = passOf(id); return n >= N ? 3 : n >= N - 1 && N - 1 > P ? 2 : n >= P ? 1 : 0; };
+  const starText = (n, id = track) => '★'.repeat(stars(n, id)) + '☆'.repeat(3 - stars(n, id));
   let view = THIS_PERIOD;
   let deck = [], idx = 0, results = [], retrying = false;
   const memo = {};
@@ -361,7 +366,7 @@
       return mixDeck((kind, cands, n) => shuffle([...cands.keys()], Math.random).slice(0, n))
         .map(([i, kind]) => build(items.at(i), i, Math.random, MIX_HINT[kind]));
     }
-    return shuffle([...items.keys()], Math.random).slice(0, 10).map(i => build(items.at(i), i, Math.random));
+    return shuffle([...items.keys()], Math.random).slice(0, sizeOf(track)).map(i => build(items.at(i), i, Math.random));
   }
   // 숙제: 선생님이 적은 순서 그대로, 보기 섞기는 숙제마다 고정
   function hwDeck() {
@@ -841,7 +846,7 @@
       const cur = STAGES.find(x => x.id === track) || STAGES[0];
       const parts = [...new Set(STAGES.map(x => x.part))], best = stageBest();
       if (CFG.compact && !pickerOpen) {
-        $('#picker').innerHTML = `<div class="pick-sum"><span class="pick-now"><span class="pick-part">${esc(cur.part)}</span> ${stageNo(cur)}단계 · ${esc(cur.title)} <span class="stage-stars">${starText(best[cur.id] || 0)}</span></span>
+        $('#picker').innerHTML = `<div class="pick-sum"><span class="pick-now"><span class="pick-part">${esc(cur.part)}</span> ${stageNo(cur)}단계 · ${esc(cur.title)} <span class="stage-stars">${starText(best[cur.id] || 0, cur.id)}</span></span>
           <button class="btn ghost small" type="button" data-act="picker-open" aria-expanded="false">단계 바꾸기 ▾</button></div>`;
         return;
       }
@@ -850,11 +855,11 @@
           <div class="chips levels ops">${parts.map(p => `<button class="chip" type="button" data-part="${p}" aria-pressed="${p === cur.part}">${p}</button>`).join('')}</div></div>
         <ol class="stage-map">${STAGES.filter(x => x.part === cur.part).map(x => {
           const n = stageNo(x), open = stageOpen(x.id), b = best[x.id] || 0;
-          return `<li><button class="stage-btn${stars(b) ? ' cleared' : ''}" type="button" data-track="${x.id}" aria-pressed="${x.id === track}" ${open ? '' : 'disabled'}>
+          return `<li><button class="stage-btn${stars(b, x.id) ? ' cleared' : ''}" type="button" data-track="${x.id}" aria-pressed="${x.id === track}" ${open ? '' : 'disabled'}>
             <span class="stage-n">${open ? n : LOCK}</span><span class="stage-t">${esc(x.title)}</span>
-            <span class="stage-stars" aria-label="별 ${stars(b)}개">${open ? starText(b) : ''}</span></button></li>`;
+            <span class="stage-stars" aria-label="별 ${stars(b, x.id)}개">${open ? starText(b, x.id) : ''}</span></button></li>`;
         }).join('')}</ol>
-        <p class="stage-note">${STAGES.some(x => x.grade) ? '학년마다' : '과정마다'} 첫 단계는 바로 풀 수 있어요. 10문제 중 ${PASS}문제 이상 맞히면 다음 단계가 열려요.</p>`;
+        <p class="stage-note">${CFG.stageNote || `${STAGES.some(x => x.grade) ? '학년마다' : '과정마다'} 첫 단계는 바로 풀 수 있어요. 10문제 중 ${PASS}문제 이상 맞히면 다음 단계가 열려요.`}</p>`;
       return;
     }
     if (DRILL) {
@@ -887,7 +892,7 @@
     if (HW) { $('#tabs').innerHTML = ''; return; }
     const wrong = new Set(load('wrong', []));
     const wrongN = [...pool().keys()].filter(i => wrong.has(`${poolKey()}#${i}`)).length;
-    const tabs = SHEET ? [['practice', '문제 풀기', PRACTICE ? Math.min(10, pool().length) : 10], ['wrong', '오답노트', wrongN]]
+    const tabs = SHEET ? [['practice', '문제 풀기', PRACTICE ? Math.min(10, pool().length) : sizeOf(track)], ['wrong', '오답노트', wrongN]]
       : [...(conceptList().length ? [['concept', '개념', conceptList().length]] : []), ['period', `${PERIOD_NAME} 퀴즈`, periodSize()], ['practice', '연습', pool().length], ['wrong', '오답노트', wrongN]];
     $('#tabs').innerHTML = tabs.map(([k, name, n]) => `<button class="chip" type="button" data-tab="${k}" aria-pressed="${k === tab}">${name}<span class="n">${n}</span></button>`).join('');
   }
@@ -927,8 +932,8 @@
     } else if (STAGE && tab === 'practice') {
       const st = STAGES.find(x => x.id === track), b = stageBest()[track] || 0;
       // compact: 단계 이름은 위 단계 고르기 줄에 있으므로 여기서는 뺌
-      $('#day').innerHTML = `${CFG.compact ? '' : `<span class="date">${STAGES.indexOf(st) + 1}단계 · ${esc(st.title)}</span>`}${b ? `<span class="badge">최고 ${b} / 10 ${'★'.repeat(stars(b))}</span>` : ''}
-        <p class="sub">${pool().length}문제 중 10문제를 골라요. 다 풀고 ‘채점하기’를 누르세요. ${PASS}문제 이상 맞히면 통과예요.</p>`;
+      $('#day').innerHTML = `${CFG.compact ? '' : `<span class="date">${STAGES.indexOf(st) + 1}단계 · ${esc(st.title)}</span>`}${b ? `<span class="badge">최고 ${b} / ${sizeOf(track)} ${'★'.repeat(stars(b))}</span>` : ''}
+        <p class="sub">${pool().length}문제 중 ${sizeOf(track)}문제를 골라요. 다 풀고 ‘채점하기’를 누르세요. ${passOf(track)}문제 이상 맞히면 통과예요.${CFG.stageTip ? ' ' + CFG.stageTip : ''}</p>`;
     } else if (DRILL && tab === 'practice') {
       const op = opOf(track);
       $('#day').innerHTML = `${CFG.compact ? '' : `<span class="date">${op.label} ${op.tracks.indexOf(track) + 1}단계 · ${TRACK_LABEL[track]}</span>`}<p class="sub">10문제씩 풀어요. 다 풀면 ‘새 10문제’로 계속 풀 수 있고, 9문제 이상 맞히면 다음 단계로 올라갈 수 있어요.</p>`;
@@ -970,7 +975,7 @@
     const B = CFG.lastBase || '';
     if (HW) { const s = hwSet(); if (s) v = { href: B + 'homework.html', title: '숙제', sub: s.title }; }
     else if (PRACTICE) v = { href: B + 'practice.html' + location.search, title: 'DT 연습', sub: CFG.practice.title };
-    else if (STAGE) { const st = STAGES.find(x => x.id === track); if (st) v = { href: B + 'stage.html', title: '단계별 문제', sub: `${st.part} ${stageNo(st)}단계 · ${st.title}` }; }
+    else if (STAGE) { const st = STAGES.find(x => x.id === track); if (st) v = { href: B + (CFG.page || 'stage.html'), title: CFG.page ? CFG.shortTitle : '단계별 문제', sub: `${st.part} ${stageNo(st)}단계 · ${st.title}` }; }
     else if (DRILL) { const op = opOf(track); v = { href: B + 'drill.html', title: '연산 연습', sub: `${op.label} ${op.tracks.indexOf(track) + 1}단계 · ${TRACK_LABEL[track]}` }; }
     else if (CFG.grade) {
       const tabName = { concept: '개념', period: `${PERIOD_NAME} 퀴즈`, practice: '연습', wrong: '오답노트' }[tab] || '';
@@ -1253,15 +1258,15 @@
     const msg = PRACTICE && tab === 'practice' && !retrying
       ? (right >= passN() ? (CFG.practice.mix ? '섞어 풀기도 해냈어요! 익힌 DT를 처음 보는 문제에도 꺼내 쓸 수 있어요.' : '이 DT를 익혔어요! ✓ 다음 카드로 가 볼까요?') : `${passN()}문제 이상 맞혀야 익힌 거예요. 꼬리표를 눌러 카드를 다시 읽고 도전해 봐요!`)
       : STAGE && tab === 'practice' && !retrying
-      ? (right >= PASS ? `통과했어요! ${'★'.repeat(stars(right))}${nextLevel() ? ' 다음 단계가 열렸어요.' : STAGES.at(-1).id === track ? ' 마지막 단계까지 왔어요!' : ''}` : `${PASS}문제 이상 맞혀야 통과예요. 해설을 읽고 다시 도전해 봐요!`)
+      ? (right >= passOf(track) ? `통과했어요! ${'★'.repeat(stars(right))}${nextLevel() ? ' 다음 단계가 열렸어요.' : STAGES.at(-1).id === track ? ' 마지막 단계까지 왔어요!' : ''}` : `${passOf(track)}문제 이상 맞혀야 통과예요. 해설을 읽고 다시 도전해 봐요!`)
       : STAGE && tab === 'practice' && retrying
-        ? ((stageBest()[track] || 0) >= PASS ? '틀린 문제까지 다 풀었어요! 이 단계는 통과했어요.' : `틀린 문제를 다시 풀었어요. 통과하려면 ‘새 10문제’에서 처음 채점할 때 ${PASS}문제 이상 맞혀야 해요.`)
+        ? ((stageBest()[track] || 0) >= passOf(track) ? '틀린 문제까지 다 풀었어요! 이 단계는 통과했어요.' : `틀린 문제를 다시 풀었어요. 통과하려면 ‘새 ${sizeOf(track)}문제’에서 처음 채점할 때 ${passOf(track)}문제 이상 맞혀야 해요.`)
       : right === deck.length ? '전부 맞혔어요!' : right / deck.length >= 0.7 ? '잘했어요. 틀린 문제를 한 번 더 풀어 봐요.' : '정답을 보고 다시 풀어 봐요.';
     const foot = graded
       ? `<div class="score"><span class="big">${right} / ${deck.length}${mark('ok')}</span><p>${msg}</p></div>
         <div class="row">
           ${right < deck.length ? '<button class="btn ghost" type="button" data-act="retry-wrong">틀린 문제만 다시</button>' : ''}
-          <button class="btn${nextLevel() || (PRACTICE && right >= passN()) ? ' ghost' : ''}" type="button" data-act="restart">${PRACTICE ? '새 문제' : '새 10문제'}</button>
+          <button class="btn${nextLevel() || (PRACTICE && right >= passN()) ? ' ghost' : ''}" type="button" data-act="restart">${PRACTICE ? '새 문제' : `새 ${sizeOf(track)}문제`}</button>
           ${nextLevel() ? `<button class="btn" type="button" data-track="${nextLevel()}">다음 단계: ${STAGE ? `${stageNo(STAGES.find(x => x.id === nextLevel()))}. ` : ''}${TRACK_LABEL[nextLevel()]} →</button>` : ''}
           ${PRACTICE && !retrying ? `<a class="btn${right >= passN() ? '' : ' ghost'}" href="${CFG.dtPage}?next=${encodeURIComponent(CFG.practice.course || '')}">${right >= passN() ? '다음 할 카드 →' : 'DT 카드로'}</a>` : ''}
         </div>`
@@ -1309,7 +1314,7 @@
     if (!retrying && tab === 'practice' && (STAGE || DRILL)) {
       const right = results.filter(x => x && x.correct).length;
       if (PRACTICE) report({ kind: 'dt', ref: track, title: CFG.practice.title, right, total: deck.length, data: { pass: right >= passN() } });
-      else if (STAGE) { const st = STAGES.find(x => x.id === track); report({ kind: 'stage', ref: track, title: `${track} ${st ? st.title : TRACK_LABEL[track] || ''}`, right, total: deck.length, data: { pass: right >= PASS } }); }
+      else if (STAGE) { const st = STAGES.find(x => x.id === track); report({ kind: 'stage', ref: track, title: `${track} ${st ? st.title : TRACK_LABEL[track] || ''}`, right, total: deck.length, data: { pass: right >= passOf(track) } }); }
       else { const op = opOf(track); report({ kind: 'drill', ref: track, title: `${op ? op.label + ' ' : ''}${TRACK_LABEL[track] || track}`, right, total: deck.length }); }
     }
     if (STAGE && tab === 'practice' && !retrying) {
@@ -1335,7 +1340,7 @@
   function nextLevel() {
     if (!SHEET || tab !== 'practice') return '';
     if (PRACTICE) return '';
-    if (STAGE) { const i = STAGES.findIndex(x => x.id === track); return (stageBest()[track] || 0) >= PASS && i >= 0 && i < STAGES.length - 1 ? STAGES[i + 1].id : ''; }
+    if (STAGE) { const i = STAGES.findIndex(x => x.id === track); return (stageBest()[track] || 0) >= passOf(track) && i >= 0 && i < STAGES.length - 1 ? STAGES[i + 1].id : ''; }
     if (retrying) return '';
     const right = results.filter(r => r && r.correct).length;
     const op = opOf(track), i = op ? op.tracks.indexOf(track) : -1;

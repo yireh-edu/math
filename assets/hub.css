@@ -32,3 +32,5 @@
 .tile-prog{white-space:nowrap}
 @media (max-width:360px){ .tiles{grid-template-columns:1fr} .tile{min-height:0} }
 .hub-title{font-size:52px}
+.tile-focus{grid-column:1/-1; min-height:0}
+.tile-focus .tile-ic{background:var(--pen-soft); color:var(--pen)}

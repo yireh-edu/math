@@ -2,6 +2,7 @@
  * 이레 수학 · 첫 화면 (오늘 할 것) → hw-site/assets/hub.js
  *   [이어서 풀기] 마지막으로 보던 화면 (localStorage 'yireh-math-last', 각 화면이 남김)
  *   네 칸: 숙제(homework.html) · 단계별 문제(stage.html) · DT 익히기(dt.html) · 연산 연습(drill.html)
+ *   + 고등(또는 학년 안 고름)이면 아래에 넓은 칸: 수능 집중학습(focus.html, 3점·4점 수능형)
  *   내 학년('yireh-math-grade'): 고르면 DT 학년과 단계별 문제를 그 학년에 맞춤
  *     학년마다 [이어서 풀기]와 단계별 문제 위치를 따로 기억('yireh-math-by-grade' = { 학년: { last, stage } })
  *     → 새 학년은 처음부터(그 학년 첫 단계, 이어서 풀기 없음), 전에 풀던 학년으로 돌아가면 풀던 곳이 바로 나옴
@@ -51,6 +52,14 @@
     if (i < 0) return false;
     if (i === 0 || STAGES[i - 1].part !== STAGES[i].part) return true;
     return (stageBest()[STAGES[i - 1].id] || 0) >= PASS;
+  }
+  // ── 수능 집중학습 ──
+  const FOCUS = window.HUB_FOCUS || [];
+  function focusTile() {
+    const best = get('yireh-focus-stage-best', {});
+    const passed = FOCUS.filter(x => (best[x.id] || 0) >= x.pass).length;
+    const st = FOCUS.find(x => x.id === get('yireh-focus-track-level', ''));
+    return { sub: st ? `${st.part} · ${st.title} · 통과 ${passed} / ${FOCUS.length}` : `대수 · 미적분Ⅰ · 확률과 통계 ${FOCUS.length}세트 · 수능형 3점·4점` };
   }
   function stageTile() {
     const st = STAGES.find(x => x.id === get('yireh-stage-track-level', '')) || STAGES[0];
@@ -124,6 +133,7 @@
     hw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/></svg>',
     stage: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5"/><path d="M4 20h16"/></svg>',
     dt: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="12" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v13"/></svg>',
+    focus: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12l7-7M16 5h3v3"/></svg>',
     drill: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h4M8 4v4M14 6h4M6 16l4 4M10 16l-4 4M14 16h4M14 19h4"/></svg>',
   };
   function tileHTML(key, href, title, t) {
@@ -154,6 +164,7 @@
         ${tileHTML('stage', 'stage.html', '단계별 문제', stageTile())}
         ${tileHTML('dt', dt.href || 'dt.html', 'DT 익히기', dt)}
         ${tileHTML('drill', 'drill.html', '연산 연습', drillTile())}
+        ${FOCUS.length && (!g || g[0] === 'H') ? tileHTML('focus', 'focus.html', '수능 집중학습', focusTile()) : ''}
       </nav>`;
   }
   document.addEventListener('click', e => {
