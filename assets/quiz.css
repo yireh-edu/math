@@ -459,3 +459,8 @@ header.cbar .cbar-logo{height:52px; width:auto; display:block; margin-left:-4px}
 .day .note .bv-bar span{display:block; height:100%; background:#2E7D4F}
 .day .note .std-src{display:block; color:var(--muted); font-size:12px}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .day .note.bv{background:#1C3326} }
+/* 수능형 지문 상자 (집중학습): 문제 글 안의 <span class="psg"> */
+.qtext .psg{display:block; margin:10px 0 0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:16px; line-height:1.75; word-break:normal; overflow-wrap:break-word; text-align:left}
+.qtext .psg + .psg{margin-top:8px}
+/* 휴대폰: 지문 상자는 번호(52px+14px)·연필(40px+14px) 칸까지 넓혀 카드 폭을 다 씀 */
+@media (max-width:560px){ .ws-item .qtext .psg{margin-left:-66px; margin-right:-54px; padding:10px 12px; font-size:15px; line-height:1.7} }
