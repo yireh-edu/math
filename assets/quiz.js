@@ -166,10 +166,12 @@
   // 문제를 풀 때 늘 보이는 DT 꼬리표: D(정의)·T(정리) + 이름. 누르면 카드 내용이 팝업으로
   function dtChipsHTML(list) {
     if (!CFG.dtPage || !list || !list.length) return '';
-    return `<div class="dt-chips"><span class="k">이 문제의 정의·정리</span>${list.map(x => {
+    // 꼬리표 줄에 동그란 D·T 아이콘만 (카드 이름은 누르면 보임 · 마우스를 올리면 이름)
+    return `<span class="dt-chips">${list.map(x => {
       const id = typeof x === 'string' ? x : x.id, n = typeof x === 'string' ? '' : x.n || '', k = /-T\d/.test(id) ? 'T' : 'D';
-      return `<button class="dtc dtc-${k}" type="button" data-dtcard="${esc(id)}"><b>${k}</b>${n ? esc(n) : esc(id)}</button>`;
-    }).join('')}</div>`;
+      const name = (k === 'T' ? '정리' : '정의') + ' 카드: ' + (n || id);
+      return `<button class="dtc dtc-${k} icon" type="button" data-dtcard="${esc(id)}" title="${esc(name)}" aria-label="${esc(name)}"><b>${k}</b></button>`;
+    }).join('')}</span>`;
   }
   let dtData = null;
   function loadDtData() {
@@ -928,12 +930,12 @@
     } else if (PRACTICE && tab === 'practice') {
       const n = Math.min(10, pool().length), b = stageBest()[track] || 0;
       $('#day').innerHTML = `<span class="date">${esc(CFG.practice.title)}</span>${b ? `<span class="badge">최고 ${b} / ${n}${b >= passN() ? ' · 익힘 ✓' : ''}</span>` : ''}
-        <p class="sub">${pool().length ? `${pool().length > 10 ? `${pool().length}문제 중 10문제를 골라요.` : `${n}문제를 모두 풀어요.`} 다 풀고 ‘채점하기’를 누르세요. ${passN()}문제 이상 맞히면 이 ${CFG.practice.mix ? '묶음을' : 'DT를'} 익힌 거예요.` : '아직 이 DT의 문제가 없어요. 카드를 배우고 외우기로 익혀 주세요.'}</p>`;
+        <p class="sub">${pool().length ? `${pool().length > 10 ? `${pool().length}문제 중 10문제를 골라요.` : `${n}문제를 모두 풀어요.`} 한 문제씩 ‘이 문제 확인’을 누르거나, 다 풀고 ‘채점하기’를 누르세요. ${passN()}문제 이상 맞히면 이 ${CFG.practice.mix ? '묶음을' : 'DT를'} 익힌 거예요.` : '아직 이 DT의 문제가 없어요. 카드를 배우고 외우기로 익혀 주세요.'}</p>`;
     } else if (STAGE && tab === 'practice') {
       const st = STAGES.find(x => x.id === track), b = stageBest()[track] || 0;
       // compact: 단계 이름은 위 단계 고르기 줄에 있으므로 여기서는 뺌
       $('#day').innerHTML = `${CFG.compact ? '' : `<span class="date">${STAGES.indexOf(st) + 1}단계 · ${esc(st.title)}</span>`}${b ? `<span class="badge">최고 ${b} / ${sizeOf(track)} ${'★'.repeat(stars(b))}</span>` : ''}
-        <p class="sub">${pool().length}문제 중 ${sizeOf(track)}문제를 골라요. 다 풀고 ‘채점하기’를 누르세요. ${passOf(track)}문제 이상 맞히면 통과예요.${CFG.stageTip ? ' ' + CFG.stageTip : ''}</p>`;
+        <p class="sub">${pool().length}문제 중 ${sizeOf(track)}문제를 골라요. 한 문제씩 ‘이 문제 확인’을 누르거나, 다 풀고 ‘채점하기’를 누르세요. ${passOf(track)}문제 이상 맞히면 통과예요.${CFG.stageTip ? ' ' + CFG.stageTip : ''}</p>`;
     } else if (DRILL && tab === 'practice') {
       const op = opOf(track);
       $('#day').innerHTML = `${CFG.compact ? '' : `<span class="date">${op.label} ${op.tracks.indexOf(track) + 1}단계 · ${TRACK_LABEL[track]}</span>`}<p class="sub">10문제씩 풀어요. 다 풀면 ‘새 10문제’로 계속 풀 수 있고, 9문제 이상 맞히면 다음 단계로 올라갈 수 있어요.</p>`;
@@ -1169,7 +1171,7 @@
     return `<article class="card">
       <div class="qhead">
         <div class="qnum">${idx + 1}${done ? mark(res.correct ? 'ok' : 'no') : ''}</div>
-        <div><div class="meta">${meta}</div><p class="qtext">${q.q}</p>${dtChipsHTML(q.dt)}</div>
+        <div><div class="meta">${meta}${dtChipsHTML(q.dt)}</div><p class="qtext">${q.q}</p></div>
       </div>
       <div class="tools-row">${q.say ? sayButton(q.say, q.sayLabel && !q.sayAfter ? q.sayLabel : '발음 듣기', q.sayBig) : ''}<button class="scratch-btn" type="button" data-act="scratch">${PENCIL}연습장</button></div>
       ${body}
@@ -1286,31 +1288,39 @@
     let body;
     if (q.type === 'mc') {
       const picked = r ? r.picked : d;
-      body = `<ol class="ws-choices">${q.choices.map((c, k) => {
+      // 보기 글이 길면 한 줄에 하나씩 (두 칸에 억지로 넣으면 글·수식이 칸 밖으로 넘침)
+      const long = q.choices.some(c => String(c).replace(/<[^>]+>/g, '').length > 22);
+      body = `<ol class="ws-choices${long ? ' long' : ''}">${q.choices.map((c, k) => {
         const cls = r ? (k === q.ans ? ' right' : String(k) === String(picked) ? ' picked-wrong' : ' dim') : '';
         return `<li><button class="ws-choice${cls}" type="button" data-ws-pick="${i}:${k}" aria-pressed="${String(k) === String(picked)}" ${r ? 'disabled' : ''}><span class="lab">${LABELS.at(k)}</span><span>${c}</span></button></li>`;
       }).join('')}</ol>`;
     } else {
       body = `<div class="ws-short"><input class="ws-in" data-ws="${i}" inputmode="${q.text ? 'text' : 'decimal'}" autocomplete="off" aria-label="${i + 1}번 답" placeholder="답" value="${esc(r ? r.picked : d)}" ${r ? 'disabled' : ''}>${r || q.text || (STAGES.find(x => x.id === track) || {}).part === '초등' ? '' : `<button class="btn ghost" type="button" data-ws-neg="${i}" aria-label="음수 부호 넣기/빼기">±</button>`}</div>`;
     }
-    const fb = r && !r.correct ? `<div class="sol"><span class="k">정답 ${q.type === 'mc' ? LABELS.at(q.ans) : esc(q.answerText || [].concat(q.ans)[0])}</span>${q.sol || ''}</div>` : '';
+    // 채점 뒤에는 맞힌 문제도 풀이를 보여 줌 (내 풀이와 비교)
+    const ansTxt = () => q.type === 'mc' ? LABELS.at(q.ans) : esc(q.answerText || [].concat(q.ans)[0]);
+    const fb = !r ? '' : r.correct
+      ? (q.sol ? `<div class="sol ok"><span class="k">맞았어요 · 풀이</span>${q.sol}</div>` : '')
+      : `<div class="sol"><span class="k">정답 ${ansTxt()}</span>${q.sol || ''}</div>`;
     return `<li class="ws-item${r ? (r.correct ? ' ok' : ' no') : ''}">
       <div class="qhead"><div class="qnum">${i + 1}${r ? mark(r.correct ? 'ok' : 'no') : ''}</div>
-        <div><div class="meta"><span class="tag">${esc(q.kind)}</span></div><p class="qtext">${q.q}</p>${dtChipsHTML(q.dt)}</div>
+        <div><div class="meta"><span class="tag">${esc(q.kind)}</span>${dtChipsHTML(q.dt)}</div><p class="qtext">${q.q}</p></div>
         <button class="ws-pad" type="button" data-ws-pad="${i}" aria-label="${i + 1}번 연습장">${PENCIL}</button></div>
-      ${body}${fb}
+      ${body}${r ? '' : `<div class="ws-check-row"><button class="btn ghost small" type="button" data-ws-check="${i}">이 문제 확인</button><span class="ws-check-msg" data-ws-check-msg="${i}"></span></div>`}${fb}
     </li>`;
   }
-  function gradeSheet() {
+  // only: 그 번호 한 문제만 확인 (단계별 문제). 다 확인되면 전체 채점과 똑같이 점수·기록
+  function gradeSheet(only) {
     const wrong = new Set(load('wrong', []));
     deck.forEach((q, i) => {
-      if (results.at(i)) return;
+      if (results.at(i) || (only !== undefined && i !== only)) return;
       const picked = String(drafts[i] ?? '').trim();
       const correct = !!picked && isCorrect(q, picked);
       results[i] = { correct, picked };
       if (!retrying || correct) correct ? wrong.delete(q.src) : wrong.add(q.src);
     });
     save('wrong', [...wrong]);
+    if (only !== undefined && !deck.every((_, i) => results.at(i))) { stash(); renderTabs(); renderStage(); return; }
     if (!retrying && tab === 'practice' && (STAGE || DRILL)) {
       const right = results.filter(x => x && x.correct).length;
       if (PRACTICE) report({ kind: 'dt', ref: track, title: CFG.practice.title, right, total: deck.length, data: { pass: right >= passN() } });
@@ -1552,6 +1562,12 @@
       return;
     }
     if (SHEET && sa === 'grade') { gradeSheet(); return; }
+    const wsCheck = SHEET && e.target.closest('[data-ws-check]');
+    if (wsCheck) {
+      const i = Number(wsCheck.dataset.wsCheck);
+      if (!String(drafts[i] ?? '').trim()) { const m = document.querySelector(`[data-ws-check-msg="${i}"]`); if (m) m.textContent = '답을 먼저 골라요.'; return; }
+      gradeSheet(i); return;
+    }
     const wsPick = SHEET && e.target.closest('[data-ws-pick]');
     if (wsPick) {
       if (wsPick.disabled) return;

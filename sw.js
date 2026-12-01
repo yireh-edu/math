@@ -8,31 +8,31 @@
  * - 학생 기록(localStorage)은 건드리지 않음.
  * 이 파일은 빌드할 때마다 새 버전 번호가 들어가서, 올리면 자동으로 새 버전으로 바뀝니다.
  */
-const VERSION = '202611300722';
+const VERSION = '202612010207';
 const SITE_CACHE = `yireh-hw-site-${VERSION}`;
 const CDN_CACHE = 'yireh-cdn-v1';
 const PRECACHE = [
   "./",
   "index.html",
   "homework.html",
-  "assets/hub.js?v=202611300722",
-  "assets/hub.css?v=202611300722",
+  "assets/hub.js?v=202612010207",
+  "assets/hub.css?v=202612010207",
   "drill.html",
   "stage.html",
   "focus.html",
-  "assets/focus-data.js?v=202611300722",
+  "assets/focus-data.js?v=202612010207",
   "dt.html",
   "practice.html",
-  "assets/dt-bank.js?v=202611300722",
-  "assets/stage-data.js?v=202611300722",
-  "assets/dt-data.js?v=202611300722",
-  "assets/dt-index.js?v=202611300722",
-  "assets/dt.js?v=202611300722",
-  "assets/dt.css?v=202611300722",
+  "assets/dt-bank.js?v=202612010207",
+  "assets/stage-data.js?v=202612010207",
+  "assets/dt-data.js?v=202612010207",
+  "assets/dt-index.js?v=202612010207",
+  "assets/dt.js?v=202612010207",
+  "assets/dt.css?v=202612010207",
   "manifest.webmanifest",
-  "assets/quiz.css?v=202611300722",
-  "assets/quiz.js?v=202611300722",
-  "assets/drill-data.js?v=202611300722",
+  "assets/quiz.css?v=202612010207",
+  "assets/quiz.js?v=202612010207",
+  "assets/drill-data.js?v=202612010207",
   "assets/yireh-math-wide.svg",
   "icons/app-192.png",
   "icons/app-512.png",
